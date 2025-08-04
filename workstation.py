@@ -1,116 +1,101 @@
 import streamlit as st
+import os
+import importlib.util
+
+from tasks import ClassificationTask
+from scout import Scout
+from scaffolder import Scaffolder
+
+def load_tasks_from_directory(directory):
+    """Dynamically load Task classes from a directory."""
+    tasks = {}
+    if not os.path.exists(directory):
+        return tasks
+
+    for filename in os.listdir(directory):
+        if filename.endswith(".py"):
+            module_name = filename[:-3]
+            filepath = os.path.join(directory, filename)
+
+            spec = importlib.util.spec_from_file_location(module_name, filepath)
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+
+            for item_name in dir(module):
+                item = getattr(module, item_name)
+                # Check if it's a class, a subclass of Task, and not the base Task itself
+                if isinstance(item, type) and issubclass(item, ClassificationTask.__base__) and item is not ClassificationTask.__base__:
+                    task_instance = item()
+                    tasks[task_instance.name] = task_instance
+    return tasks
 
 def main():
     st.set_page_config(layout="wide")
-    st.title("🔬 Encoding Workstation")
+    st.title("🔬 Sentient Encoding Workstation")
+    st.subheader("A Self-Expanding Research Ecosystem")
+
+    # --- Initialize core components ---
+    scout = Scout()
+    scaffolder = Scaffolder()
+
+    # --- Load existing tasks ---
+    # Start with built-in tasks
+    available_tasks = {"Classification": ClassificationTask()}
+    # Load dynamically generated tasks
+    generated_tasks = load_tasks_from_directory("generated_tasks")
+    available_tasks.update(generated_tasks)
 
     st.sidebar.title("Configuration")
 
-    # Task and Dataset
-    st.sidebar.header("1. Task and Dataset")
-    task = st.sidebar.selectbox("Select Task", ["Classification", "NER"])
+    # --- Task Selection ---
+    st.sidebar.header("1. Select Task")
+    task_name = st.sidebar.selectbox("Select the research task", list(available_tasks.keys()))
+    selected_task = available_tasks[task_name]
 
-    if task == "Classification":
-        dataset = st.sidebar.selectbox("Select Dataset", ["IMDB", "AG_NEWS"])
-    elif task == "NER":
-        dataset = st.sidebar.selectbox("Select Dataset", ["CoNLL2003"])
-    else:
-        dataset = None
+    # --- Task-Specific Options ---
+    st.sidebar.header(f"2. {selected_task.name} Options")
+    config = selected_task.display_options()
+    config["task"] = selected_task.name
 
-    # Model Selection
-    st.sidebar.header("2. Model Selection")
-    available_models = [
-        "Full Embedding",
-        "Learned Encoding",
-        "Autoencoder Baseline",
-        "PCA Baseline",
-        "Random Baseline"
-    ]
-    selected_models = st.sidebar.multiselect("Select Models to Compare", available_models, default=["Full Embedding", "Learned Encoding"])
-
-    # Hyperparameters
-    st.sidebar.header("3. Hyperparameters")
-    learning_rate = st.sidebar.number_input("Learning Rate", min_value=1e-6, max_value=1e-1, value=1e-3, format="%.e")
-    hidden_dim = st.sidebar.select_slider("Hidden Dimensions", options=[64, 128, 256, 512], value=128)
-    dropout = st.sidebar.slider("Dropout Rate", min_value=0.0, max_value=0.9, value=0.5, step=0.1)
-    epochs = st.sidebar.number_input("Epochs", min_value=1, max_value=100, value=5)
-
-    # Compression Settings
-    st.sidebar.header("4. Compression")
-    compression_ratios_str = st.sidebar.text_input("Compression Ratios (comma-separated)", "2, 4, 8")
-    try:
-        compression_ratios = [int(r.strip()) for r in compression_ratios_str.split(',')]
-    except ValueError:
-        st.sidebar.error("Please enter a valid comma-separated list of integers.")
-        compression_ratios = []
-
-
+    # --- Main panel ---
     st.header("Experiment Configuration")
-    st.write(f"**Task:** `{task}`")
-    st.write(f"**Dataset:** `{dataset}`")
-    st.write(f"**Models:** `{', '.join(selected_models)}`")
-    st.write(f"**Hyperparameters:**")
-    st.json({
-        "learning_rate": learning_rate,
-        "hidden_dim": hidden_dim,
-        "dropout": dropout,
-        "epochs": epochs
-    })
-    st.write(f"**Compression Ratios:** `{compression_ratios}`")
+    st.json(config)
 
-    if st.button("Run Experiment"):
+    if st.button(f"Run {selected_task.name} Experiment"):
         st.header("Experiment Results")
+        selected_task.run_experiment(config)
 
-        config = {
-            "task": task,
-            "dataset": dataset,
-            "models": selected_models,
-            "learning_rate": learning_rate,
-            "hidden_dim": hidden_dim,
-            "dropout": dropout,
-            "epochs": epochs,
-            "compression_ratios": compression_ratios
-        }
+    # --- Paradigm Discovery and Curation ---
+    st.sidebar.title("Paradigm Expansion")
+    st.sidebar.info("Discover and integrate new research paradigms.")
 
-        # Create placeholders for progress bars
-        progress_placeholders = {}
-        if "Full Embedding" in selected_models:
-            progress_placeholders['full'] = st.empty()
-        if "Learned Encoding" in selected_models:
-            for ratio in compression_ratios:
-                progress_placeholders[f'learned_{ratio}'] = st.empty()
+    if st.sidebar.button("Scan for New Paradigms"):
+        st.session_state.found_paradigms = scout.find_paradigms()
 
-        from experiment_runner import run_classification_experiment, generate_tsne_visualization
-        results_df, trained_models, vocab = run_classification_experiment(config, progress_placeholders)
+    if 'found_paradigms' in st.session_state:
+        st.sidebar.header("Discovered Paradigms")
+        for paradigm in st.session_state.found_paradigms:
+            with st.sidebar.expander(f"{paradigm['name']}"):
+                st.write(paradigm['description'])
+                if st.button(f"Integrate '{paradigm['name']}'"):
+                    st.info(f"Integrating {paradigm['name']}...")
 
-        st.dataframe(results_df)
+                    # 1. Generate code
+                    task_code = scaffolder.generate_task_code(paradigm)
 
-        if not results_df.empty:
-            st.header("Results Visualization")
+                    # 2. Save to file
+                    if not os.path.exists("generated_tasks"):
+                        os.makedirs("generated_tasks")
 
-            # Bar chart of accuracies
-            st.subheader("Model Accuracy Comparison")
-            chart_data = results_df.set_index('Model')['Accuracy']
-            st.bar_chart(chart_data)
+                    filename = f"generated_{paradigm['task_type'].lower()}_task.py"
+                    filepath = os.path.join("generated_tasks", filename)
+                    with open(filepath, "w") as f:
+                        f.write(task_code)
 
-            # Memory savings
-            st.subheader("Parameter Count and Memory Savings")
-            if 'Full Embedding' in results_df['Model'].values:
-                full_embedding_params = results_df[results_df['Model'] == 'Full Embedding']['Parameters'].iloc[0]
-                results_df['Memory Savings (%)'] = 100 * (1 - results_df['Parameters'] / full_embedding_params)
-                st.dataframe(results_df[['Model', 'Parameters', 'Memory Savings (%)']].style.format({'Memory Savings (%)': "{:.2f}"}))
-            else:
-                st.dataframe(results_df[['Model', 'Parameters']])
+                    st.success(f"'{paradigm['name']}' has been integrated! Please refresh the page to see it in the task list.")
+                    # In a real app, we might trigger a refresh or update the state more gracefully
+                    st.experimental_rerun()
 
-            st.header("Embedding Visualization")
-            model_to_visualize = st.selectbox("Select Model to Visualize", options=list(trained_models.keys()))
-
-            if st.button("Generate t-SNE Plot"):
-                with st.spinner("Generating t-SNE plot... This may take a moment."):
-                    model = trained_models[model_to_visualize]
-                    embedding_matrix = model.get_embedding_matrix()
-                    fig = generate_tsne_visualization(embedding_matrix.cpu().numpy(), vocab)
-                    st.pyplot(fig)
 
 if __name__ == "__main__":
     main()

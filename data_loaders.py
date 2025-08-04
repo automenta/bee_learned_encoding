@@ -272,18 +272,103 @@ if __name__ == '__main__':
     texts, tags = next(iter(train_loader_ner))
     print(f"NER batch shape: texts={texts.shape}, tags={tags.shape}")
 
-    # Test GloVe loader
-    class MockVocab:
-        def __init__(self):
-            self.word2idx = {'<unk>': 0, '<pad>': 1, 'the': 2, 'a': 3, 'man': 4, 'woman': 5, 'xylophone':6}
-        def __len__(self):
-            return len(self.word2idx)
+from datasets import load_dataset
 
+def get_squad_data(tokenizer, batch_size=16):
+    """
+    Downloads and processes the SQuAD dataset for Question Answering.
+    """
+    dataset = load_dataset("squad")
+
+    def preprocess_function(examples):
+        questions = [q.strip() for q in examples["question"]]
+        inputs = tokenizer(
+            questions,
+            examples["context"],
+            max_length=384,
+            truncation="only_second",
+            return_offsets_mapping=True,
+            padding="max_length",
+        )
+
+        offset_mapping = inputs.pop("offset_mapping")
+        answers = examples["answers"]
+        start_positions = []
+        end_positions = []
+
+        for i, offset in enumerate(offset_mapping):
+            answer = answers[i]
+            start_char = answer["answer_start"][0]
+            end_char = start_char + len(answer["text"][0])
+            sequence_ids = inputs.sequence_ids(i)
+
+            # Find the start and end of the context
+            idx = 0
+            while sequence_ids[idx] != 1:
+                idx += 1
+            context_start = idx
+            while sequence_ids[idx] == 1:
+                idx += 1
+            context_end = idx - 1
+
+            # If the answer is not fully inside the context, label it (0, 0)
+            if offset[context_start][0] > end_char or offset[context_end][1] < start_char:
+                start_positions.append(0)
+                end_positions.append(0)
+            else:
+                # Otherwise it's the start and end token positions
+                idx = context_start
+                while idx <= context_end and offset[idx][0] <= start_char:
+                    idx += 1
+                start_positions.append(idx - 1)
+
+                idx = context_end
+                while idx >= context_start and offset[idx][1] >= end_char:
+                    idx -= 1
+                end_positions.append(idx + 1)
+
+        inputs["start_positions"] = start_positions
+        inputs["end_positions"] = end_positions
+        return inputs
+
+    processed_datasets = dataset.map(preprocess_function, batched=True, remove_columns=dataset["train"].column_names)
+
+    train_dataset = processed_datasets["train"]
+    val_dataset = processed_datasets["validation"]
+
+    train_dataset.set_format(type="torch")
+    val_dataset.set_format(type="torch")
+
+    train_loader = DataLoader(train_dataset, batch_size=batch_size, shuffle=True)
+    val_loader = DataLoader(val_dataset, batch_size=batch_size)
+
+    return train_loader, val_loader
+
+if __name__ == '__main__':
+    # Test PTB data loader
+    device = "cpu"
+    bptt = 35
+    train_data, _, _, vocab_ptb = get_ptb_data(batch_size=20, device=device, vocab_size=1000)
+    print(f"PTB Vocab size: {len(vocab_ptb)}")
+    print(f"PTB Train data shape: {train_data.shape}")
+    data, targets = get_batch(train_data, 0, bptt)
+    print(f"PTB First batch data shape: {data.shape}")
+    print(f"PTB First batch target shape: {targets.shape}")
+
+    # Test Classification data loader
     print("\n" + "="*20)
-    print("Testing GloVe Loader")
-    mock_vocab = MockVocab()
-    glove_matrix = load_glove_embeddings(mock_vocab, embedding_dim=50)
-    print(f"GloVe matrix shape: {glove_matrix.shape}")
-    # Check that 'the' is not zero, and 'xylophone' might be random
-    print(f"Vector for 'the': {glove_matrix[2][:5]}...")
-    print(f"Vector for 'xylophone': {glove_matrix[6][:5]}...")
+    print("Testing Classification Data Loader (IMDB)")
+    train_loader_imdb, _, _, vocab_size_imdb, num_classes_imdb = get_classification_data('imdb', 32, device)
+    print(f"IMDB Vocab size: {vocab_size_imdb}")
+    print(f"IMDB Num classes: {num_classes_imdb}")
+    labels, texts = next(iter(train_loader_imdb))
+    print(f"IMDB batch shape: labels={labels.shape}, texts={texts.shape}")
+
+    # Test NER data loader
+    print("\n" + "="*20)
+    print("Testing NER Data Loader (CoNLL2003)")
+    train_loader_ner, _, _, vocab_size_ner, tag_size_ner = get_ner_data(32, device)
+    print(f"NER Vocab size: {vocab_size_ner}")
+    print(f"NER Tagset size: {tag_size_ner}")
+    texts, tags = next(iter(train_loader_ner))
+    print(f"NER batch shape: texts={texts.shape}, tags={tags.shape}")

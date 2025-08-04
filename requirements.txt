@@ -7,3 +7,5 @@ scipy
 scikit-learn
 matplotlib
 streamlit
+transformers
+datasets
