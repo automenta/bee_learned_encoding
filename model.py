@@ -7,7 +7,7 @@ class LearnedEncodingModel(nn.Module):
         super(LearnedEncodingModel, self).__init__()
         self.model_type = 'Transformer'
         self.pos_encoder = PositionalEncoding(embedding_dim, dropout)
-        encoder_layers = nn.TransformerEncoderLayer(embedding_dim, nhead, nhid, dropout, batch_first=True)
+        encoder_layers = nn.TransformerEncoderLayer(embedding_dim, nhead, nhid, dropout, batch_first=False)
         self.transformer_encoder = nn.TransformerEncoder(encoder_layers, nlayers)
         self.encoder = nn.Embedding(vocab_size, embedding_dim)
         self.embedding_dim = embedding_dim
@@ -39,8 +39,8 @@ class PositionalEncoding(nn.Module):
         self.register_buffer('pe', pe)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        # x is [batch_size, seq_len, embedding_dim]
-        x = x + self.pe[None, :x.size(1), :]
+        # x is [seq_len, batch_size, embedding_dim]
+        x = x + self.pe[:x.size(0)].unsqueeze(1)
         return self.dropout(x)
 
 class Autoencoder(nn.Module):
@@ -63,7 +63,7 @@ class AutoencoderBaselineModel(nn.Module):
         for param in self.autoencoder_encoder.parameters():
             param.requires_grad = False
         self.pos_encoder = PositionalEncoding(compressed_embedding_dim, dropout)
-        encoder_layers = nn.TransformerEncoderLayer(compressed_embedding_dim, nhead, nhid, dropout, batch_first=True)
+        encoder_layers = nn.TransformerEncoderLayer(compressed_embedding_dim, nhead, nhid, dropout, batch_first=False)
         self.transformer_encoder = nn.TransformerEncoder(encoder_layers, nlayers)
         self.embedding_dim = compressed_embedding_dim
         self.decoder = nn.Linear(compressed_embedding_dim, vocab_size)
