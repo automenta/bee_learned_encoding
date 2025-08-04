@@ -30,7 +30,10 @@ def train_classifier(model, train_loader, optimizer, criterion, epoch, num_epoch
         outputs = model(texts)
         if outputs.shape[1] == 1: # Binary classification
             outputs = outputs.squeeze(1)
-        loss = criterion(outputs, labels.float())
+            target_labels = labels.float()
+        else: # Multiclass classification
+            target_labels = labels
+        loss = criterion(outputs, target_labels)
         loss.backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), 0.5)
         optimizer.step()
@@ -53,7 +56,11 @@ def evaluate_classifier(model, val_loader, criterion):
             else: # Multiclass classification
                 preds = torch.argmax(outputs, dim=1)
 
-            loss = criterion(outputs, labels.float())
+            if outputs.shape[1] == 1:
+                target_labels = labels.float()
+            else:
+                target_labels = labels
+            loss = criterion(outputs, target_labels)
             total_loss += loss.item()
 
             all_preds.extend(preds.cpu().numpy())

@@ -111,119 +111,69 @@ def get_batch(source: torch.Tensor, i: int, bptt: int):
     return data, target
 
 from torch.utils.data import DataLoader
-# from torchtext.datasets import IMDB, AG_NEWS #, CoNLL2003
 from torchtext.data.utils import get_tokenizer
 from torchtext.vocab import build_vocab_from_iterator, GloVe
 import random
 from datasets import load_dataset
+import torch.nn as nn
 
-# def get_classification_data(dataset_name, batch_size, device, vocab_size=10000, max_len=256):
-#     """
-#     Downloads, processes, and batches a classification dataset (IMDB or AG_NEWS).
-#     """
-#     tokenizer = get_tokenizer('basic_english')
+def get_classification_data(dataset_name, batch_size, device, vocab_size=25000, max_len=256):
+    """
+    Downloads, processes, and batches a classification dataset (IMDB or AG_NEWS)
+    using the Hugging Face datasets library.
+    """
+    tokenizer = get_tokenizer('basic_english')
 
-#     if dataset_name.lower() == 'imdb':
-#         train_iter, test_iter = IMDB(split=('train', 'test'))
-#         num_classes = 2
-#         label_map = lambda l: 1 if l == 'pos' else 0
-#     elif dataset_name.lower() == 'ag_news':
-#         train_iter, test_iter = AG_NEWS(split=('train', 'test'))
-#         num_classes = 4
-#         label_map = lambda l: int(l) - 1
-#     else:
-#         raise ValueError("Unsupported dataset: please choose 'imdb' or 'ag_news'")
+    if dataset_name.lower() == 'imdb':
+        dataset = load_dataset('imdb')
+        num_classes = 2
+        text_field = 'text'
+        label_field = 'label'
+    elif dataset_name.lower() == 'ag_news':
+        dataset = load_dataset('ag_news')
+        num_classes = 4
+        text_field = 'text'
+        label_field = 'label'
+    else:
+        raise ValueError("Unsupported dataset: please choose 'imdb' or 'ag_news'")
 
-#     def yield_tokens(data_iter):
-#         for _, text in data_iter:
-#             yield tokenizer(text)
-
-#     vocab = build_vocab_from_iterator(yield_tokens(train_iter), specials=['<unk>', '<pad>'], max_tokens=vocab_size)
-#     vocab.set_default_index(vocab['<unk>'])
-
-#     def process(data_iter):
-#         data = []
-#         for label, text in data_iter:
-#             processed_text = torch.tensor(vocab(tokenizer(text)), dtype=torch.long)
-#             data.append((label_map(label), processed_text))
-#         return data
-
-#     train_data = process(train_iter)
-#     test_data = process(test_iter)
-
-#     # Stratified split of the training data into train and validation
-#     class_data = [[] for _ in range(num_classes)]
-#     for label, text in train_data:
-#         class_data[label].append((label, text))
-
-#     train_dataset, val_dataset = [], []
-#     for cls_data in class_data:
-#         random.shuffle(cls_data)
-#         split = int(0.8 * len(cls_data))
-#         train_dataset.extend(cls_data[:split])
-#         val_dataset.extend(cls_data[split:])
-
-#     def collate_batch(batch):
-#         labels, texts = zip(*batch)
-#         padded_texts = nn.utils.rnn.pad_sequence(texts, padding_value=vocab['<pad>'], batch_first=True)
-#         # Truncate to max_len
-#         padded_texts = padded_texts[:, :max_len]
-#         labels = torch.tensor(labels, dtype=torch.long)
-#         return labels.to(device), padded_texts.to(device)
-
-#     train_loader = DataLoader(train_dataset, batch_size=batch_size, shuffle=True, collate_fn=collate_batch)
-#     val_loader = DataLoader(val_dataset, batch_size=batch_size, shuffle=False, collate_fn=collate_batch)
-#     test_loader = DataLoader(test_data, batch_size=batch_size, shuffle=False, collate_fn=collate_batch)
-
-#     return train_loader, val_loader, test_loader, vocab, num_classes
+    # Split the original training set into a new training set and a validation set
+    train_val_split = dataset['train'].train_test_split(test_size=0.2, seed=42, stratify_by_column=label_field)
+    train_dataset = train_val_split['train']
+    val_dataset = train_val_split['test']
+    test_dataset = dataset['test']
 
 
-# def get_ner_data(batch_size, device, vocab_size=20000, max_len=128):
-#     """
-#     Downloads, processes, and batches the CoNLL 2003 NER dataset.
-#     """
-#     train_iter, val_iter, test_iter = CoNLL2003(split=('train', 'valid', 'test'))
+    def yield_tokens(data_iter):
+        for example in data_iter:
+            yield tokenizer(example[text_field])
 
-#     def yield_tokens(data_iter):
-#         for tokens, _, _, _ in data_iter:
-#             yield tokens
+    # Build vocab from the training set
+    vocab = build_vocab_from_iterator(yield_tokens(train_dataset), specials=['<unk>', '<pad>'], max_tokens=vocab_size)
+    vocab.set_default_index(vocab['<unk>'])
 
-#     word_vocab = build_vocab_from_iterator(yield_tokens(train_iter), specials=['<unk>', '<pad>'], max_tokens=vocab_size)
-#     word_vocab.set_default_index(word_vocab['<unk>'])
+    text_pipeline = lambda x: vocab(tokenizer(x))
 
-#     ner_tags = set()
-#     for _, _, _, tags in train_iter:
-#         ner_tags.update(tags)
-#     tag_vocab = {tag: i for i, tag in enumerate(sorted(list(ner_tags)))}
-#     tag_vocab['<pad>'] = -100 # To ignore in loss function
+    def collate_batch(batch):
+        labels, texts = [], []
+        for item in batch:
+            labels.append(item[label_field])
+            processed_text = torch.tensor(text_pipeline(item[text_field]), dtype=torch.long)
+            texts.append(processed_text)
 
-#     def process(data_iter):
-#         data = []
-#         for tokens, _, _, tags in data_iter:
-#             processed_tokens = torch.tensor([word_vocab[token] for token in tokens], dtype=torch.long)
-#             processed_tags = torch.tensor([tag_vocab[tag] for tag in tags], dtype=torch.long)
-#             data.append((processed_tokens, processed_tags))
-#         return data
+        labels = torch.tensor(labels, dtype=torch.long)
+        padded_texts = nn.utils.rnn.pad_sequence(texts, padding_value=vocab['<pad>'], batch_first=True)
 
-#     train_dataset = process(train_iter)
-#     val_dataset = process(val_iter)
-#     test_dataset = process(test_iter)
+        # Truncate to max_len
+        padded_texts = padded_texts[:, :max_len]
 
-#     def collate_batch(batch):
-#         texts, tags = zip(*batch)
-#         padded_texts = nn.utils.rnn.pad_sequence(texts, padding_value=word_vocab['<pad>'], batch_first=True)
-#         padded_tags = nn.utils.rnn.pad_sequence(tags, padding_value=tag_vocab['<pad>'], batch_first=True)
+        return labels.to(device), padded_texts.to(device)
 
-#         padded_texts = padded_texts[:, :max_len]
-#         padded_tags = padded_tags[:, :max_len]
+    train_loader = DataLoader(train_dataset, batch_size=batch_size, shuffle=True, collate_fn=collate_batch)
+    val_loader = DataLoader(val_dataset, batch_size=batch_size, shuffle=False, collate_fn=collate_batch)
+    test_loader = DataLoader(test_dataset, batch_size=batch_size, shuffle=False, collate_fn=collate_batch)
 
-#         return padded_texts.to(device), padded_tags.to(device)
-
-#     train_loader = DataLoader(train_dataset, batch_size=batch_size, shuffle=True, collate_fn=collate_batch)
-#     val_loader = DataLoader(val_dataset, batch_size=batch_size, shuffle=False, collate_fn=collate_batch)
-#     test_loader = DataLoader(test_dataset, batch_size=batch_size, shuffle=False, collate_fn=collate_batch)
-
-#     return train_loader, val_loader, test_loader, len(word_vocab), len(tag_vocab)
+    return train_loader, val_loader, test_loader, vocab, num_classes
 
 
 def load_glove_embeddings(vocab, embedding_dim=300):
@@ -331,20 +281,11 @@ if __name__ == '__main__':
     print(f"PTB First batch data shape: {data.shape}")
     print(f"PTB First batch target shape: {targets.shape}")
 
-    # # Test Classification data loader
-    # print("\n" + "="*20)
-    # print("Testing Classification Data Loader (IMDB)")
-    # train_loader_imdb, _, _, vocab_size_imdb, num_classes_imdb = get_classification_data('imdb', 32, device)
-    # print(f"IMDB Vocab size: {vocab_size_imdb}")
-    # print(f"IMDB Num classes: {num_classes_imdb}")
-    # labels, texts = next(iter(train_loader_imdb))
-    # print(f"IMDB batch shape: labels={labels.shape}, texts={texts.shape}")
-
-    # # Test NER data loader
-    # print("\n" + "="*20)
-    # print("Testing NER Data Loader (CoNLL2003)")
-    # train_loader_ner, _, _, vocab_size_ner, tag_size_ner = get_ner_data(32, device)
-    # print(f"NER Vocab size: {vocab_size_ner}")
-    # print(f"NER Tagset size: {tag_size_ner}")
-    # texts, tags = next(iter(train_loader_ner))
-    # print(f"NER batch shape: texts={texts.shape}, tags={tags.shape}")
+    # Test Classification data loader
+    print("\n" + "="*20)
+    print("Testing Classification Data Loader (IMDB)")
+    train_loader_imdb, _, _, vocab_imdb, num_classes_imdb = get_classification_data('imdb', 32, device)
+    print(f"IMDB Vocab size: {len(vocab_imdb)}")
+    print(f"IMDB Num classes: {num_classes_imdb}")
+    labels, texts = next(iter(train_loader_imdb))
+    print(f"IMDB batch shape: labels={labels.shape}, texts={texts.shape}")

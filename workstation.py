@@ -87,6 +87,12 @@ def main():
                     if not os.path.exists("generated_tasks"):
                         os.makedirs("generated_tasks")
 
+                    # Ensure the directory is a Python package
+                    init_path = os.path.join("generated_tasks", "__init__.py")
+                    if not os.path.exists(init_path):
+                        with open(init_path, "w") as f:
+                            pass  # Create an empty __init__.py
+
                     filename = f"generated_{paradigm['task_type'].lower()}_task.py"
                     filepath = os.path.join("generated_tasks", filename)
                     with open(filepath, "w") as f:
