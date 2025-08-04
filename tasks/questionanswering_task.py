@@ -37,6 +37,7 @@ class QuestionAnsweringTask(Task):
     def run_experiment(self, config):
         """Run the Question Answering experiment."""
         results_list = []
+        history = []
         model_name = config['model_name']
 
         st.info(f"Loading tokenizer and model for '{model_name}'...")
@@ -59,16 +60,26 @@ class QuestionAnsweringTask(Task):
             st.write("Evaluating on validation set...")
             em_score, f1_score = evaluate_qa_model(model, tokenizer, val_loader, raw_val_dataset)
             st.write(f"Validation EM: {em_score:.4f} | Validation F1: {f1_score:.4f}")
+            history.append({"epoch": epoch + 1, "em_score": em_score, "f1_score": f1_score})
 
         st.success("Fine-tuning complete.")
+
+        # Use the last epoch's scores for the final result
+        final_em = history[-1]['em_score'] if history else 0
+        final_f1 = history[-1]['f1_score'] if history else 0
 
         results_list.append({
             "Model": model_name,
             "Epochs": config['epochs'],
-            "Exact Match": em_score,
-            "F1 Score": f1_score,
+            "Exact Match": final_em,
+            "F1 Score": final_f1,
             "Parameters": sum(p.numel() for p in model.parameters())
         })
 
         results_df = pd.DataFrame(results_list)
-        st.dataframe(results_df)
+
+        return {
+            "type": "question-answering",
+            "results_df": results_df,
+            "history": pd.DataFrame(history) if history else pd.DataFrame()
+        }

@@ -64,7 +64,10 @@ class ClassificationTask(Task):
         }
 
     def run_experiment(self, config):
-        """Run the classification experiment."""
+        """
+        Run the classification experiment, showing progress in the UI
+        and returning a results payload.
+        """
         results_list = []
         trained_models = {}
 
@@ -96,11 +99,6 @@ class ClassificationTask(Task):
                 results_list.append({"Model": "Full Embedding", "Accuracy": test_acc, "Parameters": sum(p.numel() for p in model.parameters())})
                 trained_models["Full Embedding"] = model
 
-                with st.spinner("Generating t-SNE plot..."):
-                    embedding_matrix = model.get_embedding_matrix().cpu()
-                    fig = generate_tsne_visualization(embedding_matrix, vocab)
-                    st.pyplot(fig)
-
         if "Learned Encoding" in config['models']:
             for ratio in config['compression_ratios']:
                 model_name = f"Learned Encoding {ratio}:1"
@@ -123,11 +121,6 @@ class ClassificationTask(Task):
                     st.write(f"**Test Accuracy:** {test_acc:.4f}")
                     results_list.append({"Model": model_name, "Accuracy": test_acc, "Parameters": sum(p.numel() for p in model.parameters())})
                     trained_models[model_name] = model
-
-                    with st.spinner("Generating t-SNE plot..."):
-                        embedding_matrix = model.get_embedding_matrix().cpu()
-                        fig = generate_tsne_visualization(embedding_matrix, vocab)
-                        st.pyplot(fig)
 
         if any(m in config['models'] for m in ["PCA Baseline", "Random Baseline", "Autoencoder Baseline"]):
             if "Full Embedding" not in trained_models:
@@ -161,11 +154,6 @@ class ClassificationTask(Task):
                         st.write(f"**Test Accuracy:** {test_acc:.4f}")
                         results_list.append({"Model": model_name, "Accuracy": test_acc, "Parameters": sum(p.numel() for p in model.parameters())})
                         trained_models[model_name] = model
-
-                        with st.spinner("Generating t-SNE plot..."):
-                            embedding_matrix = model.get_embedding_matrix().cpu()
-                            fig = generate_tsne_visualization(embedding_matrix, vocab)
-                            st.pyplot(fig)
 
                 # --- PCA Baseline ---
                 if "PCA Baseline" in config['models']:
@@ -210,4 +198,10 @@ class ClassificationTask(Task):
                         run_baseline("Autoencoder Baseline", compressed_embeddings, ratio)
 
         results_df = pd.DataFrame(results_list) if results_list else pd.DataFrame()
-        st.dataframe(results_df)
+
+        return {
+            "type": "classification",
+            "results_df": results_df,
+            "trained_models": trained_models,
+            "vocab": vocab,
+        }

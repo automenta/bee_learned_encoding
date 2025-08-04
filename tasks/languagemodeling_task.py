@@ -50,6 +50,7 @@ class LanguageModelingTask(Task):
     def run_experiment(self, config):
         """Run the language modeling experiment."""
         results_list = []
+        history = []
 
         st.info("Loading Penn Treebank dataset...")
         train_data, val_data, test_data, vocab = get_ptb_data(
@@ -78,19 +79,27 @@ class LanguageModelingTask(Task):
         for epoch in range(config['epochs']):
             train_loss = train_language_model(model, train_data, config['bptt'], criterion, optimizer, epoch, config['epochs'], progress_placeholder)
             val_loss = evaluate_language_model(model, val_data, config['bptt'], criterion)
-            st.write(f"Epoch {epoch+1}/{config['epochs']} | Train Loss: {train_loss:.2f} | Val Loss: {val_loss:.2f} | Val PPL: {math.exp(val_loss):.2f}")
+            val_ppl = math.exp(val_loss)
+            st.write(f"Epoch {epoch+1}/{config['epochs']} | Train Loss: {train_loss:.2f} | Val Loss: {val_loss:.2f} | Val PPL: {val_ppl:.2f}")
+            history.append({"epoch": epoch + 1, "train_loss": train_loss, "val_loss": val_loss, "val_ppl": val_ppl})
 
         test_loss = evaluate_language_model(model, test_data, config['bptt'], criterion)
+        test_ppl = math.exp(test_loss)
         st.success(f"Training complete.")
         st.write(f"**Test Loss:** {test_loss:.2f}")
-        st.write(f"**Test Perplexity:** {math.exp(test_loss):.2f}")
+        st.write(f"**Test Perplexity:** {test_ppl:.2f}")
 
         results_list.append({
             "Model": "Learned Encoding",
             "Test Loss": test_loss,
-            "Test Perplexity": math.exp(test_loss),
+            "Test Perplexity": test_ppl,
             "Parameters": sum(p.numel() for p in model.parameters())
         })
 
         results_df = pd.DataFrame(results_list)
-        st.dataframe(results_df)
+
+        return {
+            "type": "language-modeling",
+            "results_df": results_df,
+            "history": pd.DataFrame(history)
+        }
