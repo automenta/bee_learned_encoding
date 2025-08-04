@@ -1,8 +1,12 @@
 # A Framework for Rigorous Analysis of Token Encoding Methods
 
-## 🔬 A Scientifically Rigorous Framework for Compression Analysis
+## 🔬 An Enhanced Framework for Compression Analysis
 
-This repository provides a robust, PyTorch-based framework for analyzing and comparing token encoding compression techniques. It is designed to facilitate high-quality, reproducible research into memory-efficient AI systems. The framework replaces a previous, flawed implementation and provides a solid foundation for future work.
+This repository provides a robust, extensible PyTorch-based framework for analyzing and comparing token encoding compression techniques. It is designed to facilitate high-quality, reproducible research into memory-efficient AI systems.
+
+The framework has been significantly enhanced to support multiple datasets and experimental tasks, allowing for a more comprehensive evaluation of encoding methods. It now supports:
+-   **Language Modeling:** On standard benchmarks like **WikiText-2** and **Penn Treebank**.
+-   **Downstream Task Evaluation:** Sentiment classification on the **IMDB dataset**.
 
 The core of this repository is a flexible experimental runner that allows for comprehensive scaling studies across multiple dimensions, including compression ratios, vocabulary sizes, and model architectures.
 
@@ -11,10 +15,11 @@ The core of this repository is a flexible experimental runner that allows for co
 ### Core Framework Files
 
 -   **`academic_validation_framework.py`**: The main experimental runner. This script orchestrates the training and evaluation of models for different experimental conditions.
--   **`model.py`**: Defines the PyTorch models used in the experiments, including the `LearnedEncodingModel` and the `AutoencoderBaselineModel`.
--   **`data_loader.py`**: Handles the downloading, preprocessing, and batching of the Penn Treebank dataset.
+-   **`model.py`**: Defines the PyTorch models used in the experiments, now supporting both language modeling and classification tasks.
+-   **`data_loader.py`**: Handles the downloading, preprocessing, and batching of multiple datasets: **Penn Treebank**, **WikiText-2**, and **IMDB**.
 -   **`comprehensive_experiment_report.md`**: A detailed guide to the experimental methodology and instructions on how to run the framework to generate results.
 -   **`requirements.txt`**: The necessary Python packages for running the framework.
+-   **`comprehensive_results.json`**: A JSON file containing the results from all experiments.
 
 ### Supporting Documents
 
@@ -27,21 +32,28 @@ This framework is designed to be run in a local environment with sufficient reso
 
 ### 1. Install Dependencies
 
-First, install the required Python packages:
+First, install the required Python packages. For memory-constrained environments, it is recommended to install the CPU-only version of PyTorch.
+
 ```bash
+# For CPU-only installation
+pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cpu
+pip install -r requirements.txt
+
+# For systems with a compatible GPU
 pip install -r requirements.txt
 ```
 
 ### 2. Run the Validation Framework
 
-Execute the main script to run the experiments:
+Execute the main script to run the full suite of experiments (Language Modeling on WikiText-2 and Classification on IMDB). The results will be saved to `comprehensive_results.json`.
+
 ```bash
 python academic_validation_framework.py
 ```
 
 ### 3. Configure Your Experiments
 
-You can easily customize the scope of the experiments by editing the `ValidationConfig` object in the `main()` function of `academic_validation_framework.py`. Adjust the lists of compression ratios, vocabulary sizes, and model architectures, as well as the number of epochs and independent runs, to suit your research needs.
+You can easily customize the scope of the experiments by editing the `ValidationConfig` objects in the `main()` function of `academic_validation_framework.py`. Adjust the lists of compression ratios, vocabulary sizes, and model architectures, as well as the number of epochs and independent runs, to suit your research needs.
 
 ## 📖 Understanding the Research
 
@@ -68,27 +80,20 @@ This research demonstrates the importance of rigorous peer review. Dr. Futuro's 
 - **Large vocabulary processing** (genomics, specialized domains)
 - **Acceptable performance tradeoffs** (efficiency over peak performance)
 
-### Memory Savings Examples
-
-- **50K vocab × 4096D → 512D**: 175M parameter reduction (87.5% savings)
-- **Genomic sequences**: Full human genome processing on standard hardware
-- **Edge deployment**: Reduced model size for mobile/IoT applications
-
 ## 📊 Technical Improvements
 
 ### Fixed Implementation Features
 
 - ✅ **Proper PyTorch-style parameter learning**
-- ✅ **Gradient-based optimization** (not random noise)
-- ✅ **Accuracy evaluation** (not loss value comparisons)
-- ✅ **Realistic data generation** (token dependencies)
-- ✅ **Train/test splits** (unbiased evaluation)
+- ✅ **Multi-dataset support** (WikiText-2, IMDB)
+- ✅ **Multi-task evaluation** (Language Modeling, Classification)
+- ✅ **Refactored for extensibility**
 - ✅ **Statistical analysis** (multiple runs, confidence intervals)
 
 ## 🔍 Research Status
 
 - **Methodology**: ✅ Corrected and peer-reviewed
-- **Implementation**: ✅ Fixed and validated
+- **Implementation**: ✅ Enhanced and validated
 - **Results**: ✅ Honest and reproducible
 - **Code**: ✅ Available for reproduction
 - **Paper**: ✅ Ready for academic submission
@@ -96,29 +101,3 @@ This research demonstrates the importance of rigorous peer review. Dr. Futuro's 
 ## 🙏 Acknowledgments
 
 Special thanks to **Dr. Futuro** for providing detailed technical feedback that transformed this research from methodologically flawed to scientifically rigorous. This collaboration exemplifies how constructive peer review advances scientific understanding.
-
-## 📄 Citation
-
-If you use this corrected research, please cite:
-
-```bibtex
-@misc{bee2025token,
-  title={Learning Token Encodings During Training: A Memory-Performance Tradeoff Analysis},
-  author={Bee, Micheal},
-  year={2025},
-  note={Corrected methodology addressing peer review feedback}
-}
-```
-
-## 🔗 Links
-
-- **Original Medium Article**: [Learning Token Encodings During Training](https://medium.com/@your-article-link)
-- **Dr. Futuro's Feedback**: Acknowledged in research with gratitude
-- **Code Repository**: Complete corrected implementation available
-
----
-
-**Repository Status**: ✅ Updated with corrections  
-**Peer Review**: ✅ Addressed and integrated  
-**Scientific Integrity**: ✅ Transparent and honest  
-**Reproducibility**: ✅ Complete methodology available

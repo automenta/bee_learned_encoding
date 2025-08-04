@@ -3,15 +3,26 @@ import torch.nn as nn
 import math
 
 class LearnedEncodingModel(nn.Module):
-    def __init__(self, vocab_size: int, embedding_dim: int, nhead: int, nlayers: int, nhid: int, dropout: float = 0.5):
+    def __init__(self, vocab_size: int, embedding_dim: int, nhead: int, nlayers: int, nhid: int,
+                 dropout: float = 0.5, task_type: str = 'language_modeling', num_classes: int = None):
         super(LearnedEncodingModel, self).__init__()
         self.model_type = 'Transformer'
+        self.task_type = task_type
         self.pos_encoder = PositionalEncoding(embedding_dim, dropout)
         encoder_layers = nn.TransformerEncoderLayer(embedding_dim, nhead, nhid, dropout, batch_first=True)
         self.transformer_encoder = nn.TransformerEncoder(encoder_layers, nlayers)
         self.encoder = nn.Embedding(vocab_size, embedding_dim)
         self.embedding_dim = embedding_dim
-        self.decoder = nn.Linear(embedding_dim, vocab_size)
+
+        if self.task_type == 'language_modeling':
+            self.decoder = nn.Linear(embedding_dim, vocab_size)
+        elif self.task_type == 'classification':
+            if num_classes is None:
+                raise ValueError("num_classes must be specified for classification task")
+            self.decoder = nn.Linear(embedding_dim, num_classes)
+        else:
+            raise ValueError(f"Unknown task_type: {self.task_type}")
+
         self.init_weights()
 
     def init_weights(self) -> None:
@@ -24,7 +35,14 @@ class LearnedEncodingModel(nn.Module):
         src = self.encoder(src) * math.sqrt(self.embedding_dim)
         src = self.pos_encoder(src)
         output = self.transformer_encoder(src, src_mask)
+
+        if self.task_type == 'classification':
+            output = output.mean(dim=1) # Mean pooling
+
         output = self.decoder(output)
+
+        if self.task_type == 'classification':
+            return output.squeeze(1)
         return output
 
 class PositionalEncoding(nn.Module):
@@ -39,7 +57,6 @@ class PositionalEncoding(nn.Module):
         self.register_buffer('pe', pe)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        # x is [batch_size, seq_len, embedding_dim]
         x = x + self.pe[None, :x.size(1), :]
         return self.dropout(x)
 
@@ -56,8 +73,10 @@ class Autoencoder(nn.Module):
 
 class AutoencoderBaselineModel(nn.Module):
     def __init__(self, vocab_size: int, original_embedding_dim: int, compressed_embedding_dim: int,
-                 nhead: int, nlayers: int, nhid: int, autoencoder: Autoencoder, dropout: float = 0.5):
+                 nhead: int, nlayers: int, nhid: int, autoencoder: Autoencoder, dropout: float = 0.5,
+                 task_type: str = 'language_modeling', num_classes: int = None):
         super(AutoencoderBaselineModel, self).__init__()
+        self.task_type = task_type
         self.full_embedding = nn.Embedding(vocab_size, original_embedding_dim)
         self.autoencoder_encoder = autoencoder.encoder
         for param in self.autoencoder_encoder.parameters():
@@ -66,7 +85,16 @@ class AutoencoderBaselineModel(nn.Module):
         encoder_layers = nn.TransformerEncoderLayer(compressed_embedding_dim, nhead, nhid, dropout, batch_first=True)
         self.transformer_encoder = nn.TransformerEncoder(encoder_layers, nlayers)
         self.embedding_dim = compressed_embedding_dim
-        self.decoder = nn.Linear(compressed_embedding_dim, vocab_size)
+
+        if self.task_type == 'language_modeling':
+            self.decoder = nn.Linear(compressed_embedding_dim, vocab_size)
+        elif self.task_type == 'classification':
+            if num_classes is None:
+                raise ValueError("num_classes must be specified for classification task")
+            self.decoder = nn.Linear(compressed_embedding_dim, num_classes)
+        else:
+            raise ValueError(f"Unknown task_type: {self.task_type}")
+
         self.init_weights()
 
     def init_weights(self) -> None:
@@ -82,5 +110,12 @@ class AutoencoderBaselineModel(nn.Module):
         src = src_compressed * math.sqrt(self.embedding_dim)
         src = self.pos_encoder(src)
         output = self.transformer_encoder(src, src_mask)
+
+        if self.task_type == 'classification':
+            output = output.mean(dim=1) # Mean pooling
+
         output = self.decoder(output)
+
+        if self.task_type == 'classification':
+            return output.squeeze(1)
         return output

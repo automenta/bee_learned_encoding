@@ -1,0 +1,54 @@
+{
+  "lm_compression_scaling": {
+    "4.0": {
+      "learned_mean_perplexity": 6.139492898532459,
+      "learned_ci": 0.0,
+      "traditional_mean_perplexity": 6.161643527994009,
+      "traditional_ci": 0.0
+    },
+    "8.0": {
+      "learned_mean_perplexity": 6.468637689219289,
+      "learned_ci": 0.0,
+      "traditional_mean_perplexity": 6.380467167124841,
+      "traditional_ci": 0.0
+    },
+    "16.0": {
+      "learned_mean_perplexity": 6.5463106085535845,
+      "learned_ci": 0.0,
+      "traditional_mean_perplexity": 6.626766050853709,
+      "traditional_ci": 0.0
+    },
+    "32.0": {
+      "learned_mean_perplexity": 6.670066586890916,
+      "learned_ci": 0.0,
+      "traditional_mean_perplexity": 6.651326118643696,
+      "traditional_ci": 0.0
+    }
+  },
+  "classification_compression_scaling": {
+    "8.0": {
+      "learned_mean_accuracy": 0.64,
+      "learned_ci": 0.0,
+      "traditional_mean_accuracy": 0.5,
+      "traditional_ci": 0.0
+    },
+    "16.0": {
+      "learned_mean_accuracy": 0.5,
+      "learned_ci": 0.0,
+      "traditional_mean_accuracy": 0.5,
+      "traditional_ci": 0.0
+    },
+    "32.0": {
+      "learned_mean_accuracy": 0.5,
+      "learned_ci": 0.0,
+      "traditional_mean_accuracy": 0.5,
+      "traditional_ci": 0.0
+    },
+    "64.0": {
+      "learned_mean_accuracy": 0.5,
+      "learned_ci": 0.0,
+      "traditional_mean_accuracy": 0.14,
+      "traditional_ci": 0.0
+    }
+  }
+}

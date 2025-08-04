@@ -1,0 +1,15 @@
+{
+  "compression_scaling": {
+    "4.0:1": {
+      "learned_mean": 6.139492898532459,
+      "learned_std": 0.0,
+      "learned_ci": 0.0,
+      "traditional_mean": 6.161643527994009,
+      "traditional_std": 0.0,
+      "traditional_ci": 0.0,
+      "sample_size": 1
+    }
+  },
+  "vocabulary_scaling": {},
+  "architecture_ablations": {}
+}

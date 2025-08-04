@@ -1,0 +1,16 @@
+{
+  "classification_compression_scaling": {
+    "8.0": {
+      "learned_mean_accuracy": 0.64,
+      "learned_ci": 0.0,
+      "traditional_mean_accuracy": 0.5,
+      "traditional_ci": 0.0
+    },
+    "16.0": {
+      "learned_mean_accuracy": 0.5,
+      "learned_ci": 0.0,
+      "traditional_mean_accuracy": 0.5,
+      "traditional_ci": 0.0
+    }
+  }
+}

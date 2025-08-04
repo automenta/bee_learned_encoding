@@ -1,0 +1,16 @@
+{
+  "lm_compression_scaling": {
+    "4.0": {
+      "learned_mean_perplexity": 6.139492898532459,
+      "learned_ci": 0.0,
+      "traditional_mean_perplexity": 6.161643527994009,
+      "traditional_ci": 0.0
+    },
+    "8.0": {
+      "learned_mean_perplexity": 6.468637689219289,
+      "learned_ci": 0.0,
+      "traditional_mean_perplexity": 6.380467167124841,
+      "traditional_ci": 0.0
+    }
+  }
+}
