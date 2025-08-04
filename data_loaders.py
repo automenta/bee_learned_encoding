@@ -174,7 +174,7 @@ def get_classification_data(dataset_name, batch_size, device, vocab_size=10000, 
     val_loader = DataLoader(val_dataset, batch_size=batch_size, shuffle=False, collate_fn=collate_batch)
     test_loader = DataLoader(test_data, batch_size=batch_size, shuffle=False, collate_fn=collate_batch)
 
-    return train_loader, val_loader, test_loader, len(vocab), num_classes
+    return train_loader, val_loader, test_loader, vocab, num_classes
 
 
 def get_ner_data(batch_size, device, vocab_size=20000, max_len=128):

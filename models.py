@@ -61,6 +61,9 @@ class LearnedEncodingNERModel(nn.Module):
     def forward(self, x):
         return self.model(x)
 
+    def get_embedding_matrix(self):
+        return self.model.embedding.weight.detach()
+
 class FullEmbeddingNERModel(nn.Module):
     def __init__(self, vocab_size, embedding_dim, hidden_dim, num_tags, dropout=0.5):
         super().__init__()

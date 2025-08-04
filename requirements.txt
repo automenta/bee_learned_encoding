@@ -1,3 +1,4 @@
+--extra-index-url https://download.pytorch.org/whl/cpu
 torch
 torchtext
 numpy<2.0
@@ -5,3 +6,4 @@ portalocker
 scipy
 scikit-learn
 matplotlib
+streamlit
