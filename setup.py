@@ -1,9 +1,22 @@
 from setuptools import setup, find_packages
 
+# Read the contents of your README file
+with open("README.md", "r", encoding="utf-8") as fh:
+    long_description = fh.read()
+
+# Read the contents of your requirements file
+with open("requirements.txt", "r", encoding="utf-8") as f:
+    requirements = [line.strip() for line in f if line.strip() and not line.startswith('--')]
+
 setup(
     name="sentient_encoding",
     version="0.1.0",
-    packages=find_packages(),
+    author="Jules",
+    author_email="jules@example.com",
+    description="A research repository for token encoding with an interactive workstation.",
+    long_description=long_description,
+    long_description_content_type="text/markdown",
+    packages=find_packages(exclude=["tests*"]),
     py_modules=[
         "workstation",
         "models",
@@ -11,12 +24,16 @@ setup(
         "experiment_runner",
         "utils"
     ],
-    install_requires=[
-        # A more advanced setup could read from requirements.txt.
-    ],
+    install_requires=requirements,
     entry_points={
         'console_scripts': [
             'workstation=workstation:main',
         ],
     },
+    classifiers=[
+        "Programming Language :: Python :: 3",
+        "License :: OSI Approved :: MIT License",
+        "Operating System :: OS Independent",
+    ],
+    python_requires='>=3.6',
 )
