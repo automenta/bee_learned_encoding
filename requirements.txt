@@ -4,8 +4,10 @@ numpy<2.0
 portalocker
 scipy
 scikit-learn
+scikit-optimize
 matplotlib
 streamlit
+plotly
 transformers
 datasets
 pytest
