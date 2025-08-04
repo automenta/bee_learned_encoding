@@ -29,34 +29,7 @@ import math
 from tasks import Task
 from data_loaders import get_ptb_data, get_batch
 from models import LearnedEncodingModel
-from experiment_runner import DEVICE, RANDOM_SEEDS
-
-# --- LM Training and Evaluation Functions ---
-def train_language_model(model, train_data, bptt, criterion, optimizer, epoch, num_epochs, progress_placeholder):
-    model.train()
-    total_loss = 0.
-    for batch, i in enumerate(range(0, train_data.size(0) - 1, bptt)):
-        data, targets = get_batch(train_data, i, bptt)
-        optimizer.zero_grad()
-        output = model(data)
-        loss = criterion(output.view(-1, output.size(-1)), targets)
-        loss.backward()
-        torch.nn.utils.clip_grad_norm_(model.parameters(), 0.5)
-        optimizer.step()
-        total_loss += loss.item()
-        progress = (epoch + (batch * bptt) / train_data.size(0)) / num_epochs
-        progress_placeholder.progress(progress)
-    return total_loss / (len(train_data) - 1 / bptt)
-
-def evaluate_language_model(model, data_source, bptt, criterion):
-    model.eval()
-    total_loss = 0.
-    with torch.no_grad():
-        for i in range(0, data_source.size(0) - 1, bptt):
-            data, targets = get_batch(data_source, i, bptt)
-            output = model(data)
-            total_loss += len(data) * criterion(output.view(-1, output.size(-1)), targets).item()
-    return total_loss / (len(data_source) - 1)
+from experiment_runner import DEVICE, RANDOM_SEEDS, train_language_model, evaluate_language_model
 
 class LanguageModelingTask(Task):
     def __init__(self):
@@ -88,14 +61,27 @@ class LanguageModelingTask(Task):
         optimizer = optim.Adam(model.parameters(), lr=config['learning_rate'])
 
         progress_placeholder = st.empty()
-        for epoch in range(config['epochs']):
-            train_language_model(model, train_data, bptt, criterion, optimizer, epoch, config['epochs'], progress_placeholder)
+        results_list = []
+        for epoch in range(1, config['epochs'] + 1):
+            st.write(f"--- Epoch {epoch} ---")
+            train_loss = train_language_model(model, train_data, bptt, criterion, optimizer, epoch - 1, config['epochs'], progress_placeholder)
+            st.write(f"Train Loss: {train_loss:.4f}")
 
+            val_loss = evaluate_language_model(model, val_data, bptt, criterion)
+            val_perplexity = math.exp(val_loss)
+            st.write(f"Validation Perplexity: {val_perplexity:.2f}")
+            results_list.append({{'Epoch': epoch, 'Validation Perplexity': val_perplexity}})
+
+        st.success("Training complete. Evaluating on test set...")
         test_loss = evaluate_language_model(model, test_data, bptt, criterion)
-        perplexity = math.exp(test_loss)
+        test_perplexity = math.exp(test_loss)
 
-        st.write(f"**Test Perplexity:** {perplexity:.2f}")
-        results_df = pd.DataFrame([{{'Model': 'Learned Encoding LM', 'Test Perplexity': perplexity}}])
+        st.write(f"**Test Perplexity:** {test_perplexity:.2f}")
+
+        # Display epoch-by-epoch results
+        st.line_chart(pd.DataFrame(results_list).rename(columns={'Epoch':'index'}).set_index('index'))
+
+        results_df = pd.DataFrame([{{'Model': 'Learned Encoding LM', 'Final Test Perplexity': test_perplexity}}])
         st.dataframe(results_df)
 """
         return textwrap.dedent(code)
@@ -109,6 +95,7 @@ from tasks import Task
 from data_loaders import get_squad_data
 from transformers import BertForQuestionAnswering, BertTokenizerFast, AdamW
 from experiment_runner import DEVICE
+from experiment_runner import DEVICE, train_qa_model, evaluate_qa_model
 
 class QuestionAnsweringTask(Task):
     def __init__(self):
@@ -117,35 +104,33 @@ class QuestionAnsweringTask(Task):
     def display_options(self):
         st.sidebar.info("{paradigm['description']}")
         learning_rate = st.sidebar.number_input("Learning Rate", value=2e-5, format="%.e")
-        epochs = st.sidebar.number_input("Epochs", value=1)
+        epochs = st.sidebar.number_input("Epochs", value=1, max_value=5)
         return {{"learning_rate": learning_rate, "epochs": epochs}}
 
     def run_experiment(self, config):
         st.info("Loading SQuAD dataset and pre-trained BERT model...")
         tokenizer = BertTokenizerFast.from_pretrained('bert-base-uncased')
-        train_loader, val_loader = get_squad_data(tokenizer, batch_size=16)
+        train_loader, val_loader, val_dataset_raw = get_squad_data(tokenizer, batch_size=16)
         model = BertForQuestionAnswering.from_pretrained('bert-base-uncased').to(DEVICE)
         st.success("Dataset and model loaded.")
 
         optimizer = AdamW(model.parameters(), lr=config['learning_rate'])
 
-        for epoch in range(config['epochs']):
-            model.train()
+        for epoch in range(1, config['epochs'] + 1):
+            st.write(f"--- Epoch {epoch} ---")
             progress_bar = st.progress(0)
-            for i, batch in enumerate(train_loader):
-                optimizer.zero_grad()
-                input_ids = batch['input_ids'].to(DEVICE)
-                attention_mask = batch['attention_mask'].to(DEVICE)
-                start_positions = batch['start_positions'].to(DEVICE)
-                end_positions = batch['end_positions'].to(DEVICE)
-                outputs = model(input_ids, attention_mask=attention_mask, start_positions=start_positions, end_positions=end_positions)
-                loss = outputs.loss
-                loss.backward()
-                optimizer.step()
-                progress_bar.progress((i + 1) / len(train_loader))
+            train_qa_model(model, train_loader, optimizer, progress_bar)
 
-        st.success("Training complete.")
-        st.write("QA model evaluation is complex and not implemented in this scaffold.")
-        st.info("This task demonstrates the ability to fine-tune a major pre-trained model.")
+        st.success("Training complete. Starting evaluation...")
+
+        avg_em, avg_f1 = evaluate_qa_model(model, tokenizer, val_loader, val_dataset_raw)
+
+        st.header("Evaluation Results")
+        col1, col2 = st.columns(2)
+        col1.metric("Exact Match (EM)", f"{{avg_em:.2%}}")
+        col2.metric("F1 Score", f"{{avg_f1:.2%}}")
+
+        results_df = pd.DataFrame([{{'Exact Match': avg_em, 'F1 Score': avg_f1}}])
+        st.dataframe(results_df)
 """
         return textwrap.dedent(code)

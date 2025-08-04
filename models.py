@@ -137,6 +137,9 @@ class LearnedEncodingClassificationModel(nn.Module):
     def forward(self, x):
         return self.model(x)
 
+    def get_embedding_matrix(self):
+        return self.model.embedding.weight.detach()
+
 class FullEmbeddingClassificationModel(nn.Module):
     def __init__(self, vocab_size, embedding_dim, hidden_dim, num_classes, dropout=0.5):
         super().__init__()
@@ -153,13 +156,17 @@ class FullEmbeddingClassificationModel(nn.Module):
 class PrecompressedClassificationModel(nn.Module):
     def __init__(self, compressed_embeddings, hidden_dim, num_classes, dropout=0.5):
         super().__init__()
+        self.compressed_embeddings = compressed_embeddings
         vocab_size, embedding_dim = compressed_embeddings.shape
         embedding_layer = nn.Embedding(vocab_size, embedding_dim)
-        embedding_layer.weight = nn.Parameter(compressed_embeddings, requires_grad=False)
+        embedding_layer.weight = nn.Parameter(self.compressed_embeddings, requires_grad=False)
         self.model = BaseClassificationModel(embedding_layer, hidden_dim, num_classes, dropout)
 
     def forward(self, x):
         return self.model(x)
+
+    def get_embedding_matrix(self):
+        return self.compressed_embeddings.detach()
 
 
 class RandomBaselineModel(nn.Module):

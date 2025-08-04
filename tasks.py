@@ -5,6 +5,7 @@ import torch.optim as optim
 import pandas as pd
 from sklearn.decomposition import PCA
 import math
+import numpy as np
 
 from data_loaders import get_classification_data
 from models import (
@@ -108,6 +109,11 @@ class ClassificationTask(Task):
                 results_list.append({"Model": "Full Embedding", "Accuracy": test_acc, "Parameters": sum(p.numel() for p in model.parameters())})
                 trained_models["Full Embedding"] = model
 
+                with st.spinner("Generating t-SNE plot..."):
+                    embedding_matrix = model.get_embedding_matrix().cpu()
+                    fig = generate_tsne_visualization(embedding_matrix, vocab)
+                    st.pyplot(fig)
+
         if "Learned Encoding" in config['models']:
             for ratio in config['compression_ratios']:
                 model_name = f"Learned Encoding {ratio}:1"
@@ -131,15 +137,90 @@ class ClassificationTask(Task):
                     results_list.append({"Model": model_name, "Accuracy": test_acc, "Parameters": sum(p.numel() for p in model.parameters())})
                     trained_models[model_name] = model
 
+                    with st.spinner("Generating t-SNE plot..."):
+                        embedding_matrix = model.get_embedding_matrix().cpu()
+                        fig = generate_tsne_visualization(embedding_matrix, vocab)
+                        st.pyplot(fig)
+
         if any(m in config['models'] for m in ["PCA Baseline", "Random Baseline", "Autoencoder Baseline"]):
             if "Full Embedding" not in trained_models:
                 st.error("The 'Full Embedding' model must be run to create the baseline embeddings for PCA, Random, and Autoencoder models.")
             else:
-                full_embedding_matrix = trained_models["Full Embedding"].get_embedding_matrix().cpu().numpy()
+                full_embedding_tensor = trained_models["Full Embedding"].get_embedding_matrix().cpu()
+                full_embedding_matrix = full_embedding_tensor.numpy()
 
+                # --- Function to run baseline experiments ---
+                def run_baseline(model_name_prefix, compressed_embeddings, ratio):
+                    model_name = f"{model_name_prefix} {ratio}:1"
+                    with st.expander(f"Training {model_name} Model", expanded=True):
+                        st.write("Running...")
+                        progress_placeholder = st.empty()
+                        progress_placeholder.progress(0)
+
+                        torch.manual_seed(RANDOM_SEEDS[0])
+                        model = PrecompressedClassificationModel(
+                            torch.tensor(compressed_embeddings, dtype=torch.float).to(DEVICE),
+                            config['hidden_dim'],
+                            num_classes,
+                            config['dropout']
+                        ).to(DEVICE)
+                        optimizer = optim.Adam(model.parameters(), lr=config['learning_rate'])
+
+                        for epoch in range(config['epochs']):
+                            train_classifier(model, train_loader, optimizer, criterion, epoch, config['epochs'], progress_placeholder)
+
+                        test_loss, test_acc = evaluate_classifier(model, test_loader, criterion)
+
+                        st.write(f"**Test Accuracy:** {test_acc:.4f}")
+                        results_list.append({"Model": model_name, "Accuracy": test_acc, "Parameters": sum(p.numel() for p in model.parameters())})
+                        trained_models[model_name] = model
+
+                        with st.spinner("Generating t-SNE plot..."):
+                            embedding_matrix = model.get_embedding_matrix().cpu()
+                            fig = generate_tsne_visualization(embedding_matrix, vocab)
+                            st.pyplot(fig)
+
+                # --- PCA Baseline ---
                 if "PCA Baseline" in config['models']:
-                    # ... (rest of the baseline logic is unchanged)
-                    pass
+                    for ratio in config['compression_ratios']:
+                        compressed_dim = FULL_EMBEDDING_DIM // ratio
+                        pca = PCA(n_components=compressed_dim)
+                        compressed_embeddings = pca.fit_transform(full_embedding_matrix)
+                        run_baseline("PCA Baseline", compressed_embeddings, ratio)
+
+                # --- Random Baseline ---
+                if "Random Baseline" in config['models']:
+                    for ratio in config['compression_ratios']:
+                        compressed_dim = FULL_EMBEDDING_DIM // ratio
+                        projection_matrix = np.random.randn(FULL_EMBEDDING_DIM, compressed_dim)
+                        compressed_embeddings = full_embedding_matrix @ projection_matrix
+                        run_baseline("Random Baseline", compressed_embeddings, ratio)
+
+                # --- Autoencoder Baseline ---
+                if "Autoencoder Baseline" in config['models']:
+                    for ratio in config['compression_ratios']:
+                        compressed_dim = FULL_EMBEDDING_DIM // ratio
+                        model_name = f"Autoencoder Baseline {ratio}:1"
+                        with st.expander(f"Training Autoencoder for {model_name}", expanded=True):
+                            ae = Autoencoder(original_dim=FULL_EMBEDDING_DIM, compressed_dim=compressed_dim).to(DEVICE)
+                            ae_optimizer = optim.Adam(ae.parameters(), lr=1e-3)
+                            ae_criterion = nn.MSELoss()
+
+                            st.write("Training Autoencoder...")
+                            ae_progress = st.progress(0)
+                            for epoch in range(50): # Train autoencoder for 50 epochs
+                                ae_optimizer.zero_grad()
+                                outputs = ae(full_embedding_tensor.to(DEVICE))
+                                loss = ae_criterion(outputs, full_embedding_tensor.to(DEVICE))
+                                loss.backward()
+                                ae_optimizer.step()
+                                if (epoch + 1) % 5 == 0:
+                                    st.write(f"Epoch {epoch+1}, AE Loss: {loss.item():.6f}")
+                                ae_progress.progress((epoch + 1) / 50)
+
+                            compressed_embeddings = ae.encoder(full_embedding_tensor.to(DEVICE)).detach().cpu().numpy()
+
+                        run_baseline("Autoencoder Baseline", compressed_embeddings, ratio)
 
         results_df = pd.DataFrame(results_list) if results_list else pd.DataFrame()
         st.dataframe(results_df)

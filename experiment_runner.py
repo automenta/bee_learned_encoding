@@ -87,3 +87,123 @@ def generate_tsne_visualization(embedding_matrix, vocab, num_words_to_plot=100):
 
 # This file now contains only generic, reusable functions for running experiments.
 # Task-specific logic has been moved to the `tasks.py` file.
+
+import math
+from data_loaders import get_batch
+import re
+import string
+from collections import Counter
+
+# --- Language Modeling Functions ---
+def train_language_model(model, train_data, bptt, criterion, optimizer, epoch, num_epochs, progress_placeholder):
+    model.train()
+    total_loss = 0.
+    for batch, i in enumerate(range(0, train_data.size(0) - 1, bptt)):
+        data, targets = get_batch(train_data, i, bptt)
+        optimizer.zero_grad()
+        output = model(data)
+        loss = criterion(output.view(-1, output.size(-1)), targets)
+        loss.backward()
+        torch.nn.utils.clip_grad_norm_(model.parameters(), 0.5)
+        optimizer.step()
+        total_loss += loss.item()
+        progress = (epoch + (batch * bptt) / train_data.size(0)) / num_epochs
+        progress_placeholder.progress(progress)
+    return total_loss / (len(train_data) - 1 / bptt)
+
+def evaluate_language_model(model, data_source, bptt, criterion):
+    model.eval()
+    total_loss = 0.
+    with torch.no_grad():
+        for i in range(0, data_source.size(0) - 1, bptt):
+            data, targets = get_batch(data_source, i, bptt)
+            output = model(data)
+            total_loss += len(data) * criterion(output.view(-1, output.size(-1)), targets).item()
+    return total_loss / (len(data_source) - 1)
+
+
+# --- Question Answering Functions ---
+def normalize_answer(s):
+    """Lower text and remove punctuation, articles and extra whitespace."""
+    def remove_articles(text):
+        return re.sub(r'\\b(a|an|the)\\b', ' ', text)
+    def white_space_fix(text):
+        return ' '.join(text.split())
+    def remove_punc(text):
+        exclude = set(string.punctuation)
+        return ''.join(ch for ch in text if ch not in exclude)
+    def lower(text):
+        return text.lower()
+    return white_space_fix(remove_articles(remove_punc(lower(s))))
+
+def f1_score(prediction, ground_truth):
+    prediction_tokens = normalize_answer(prediction).split()
+    ground_truth_tokens = normalize_answer(ground_truth).split()
+    common = Counter(prediction_tokens) & Counter(ground_truth_tokens)
+    num_same = sum(common.values())
+    if num_same == 0:
+        return 0
+    precision = 1.0 * num_same / len(prediction_tokens)
+    recall = 1.0 * num_same / len(ground_truth_tokens)
+    f1 = (2 * precision * recall) / (precision + recall)
+    return f1
+
+def exact_match_score(prediction, ground_truth):
+    return (normalize_answer(prediction) == normalize_answer(ground_truth))
+
+def metric_max_over_ground_truths(metric_fn, prediction, ground_truths):
+    scores_for_ground_truths = []
+    for ground_truth in ground_truths:
+        score = metric_fn(prediction, ground_truth)
+        scores_for_ground_truths.append(score)
+    return max(scores_for_ground_truths)
+
+def train_qa_model(model, loader, optimizer, progress_bar):
+    model.train()
+    for i, batch in enumerate(loader):
+        optimizer.zero_grad()
+        input_ids = batch['input_ids'].to(DEVICE)
+        attention_mask = batch['attention_mask'].to(DEVICE)
+        start_positions = batch['start_positions'].to(DEVICE)
+        end_positions = batch['end_positions'].to(DEVICE)
+        outputs = model(input_ids, attention_mask=attention_mask, start_positions=start_positions, end_positions=end_positions)
+        loss = outputs.loss
+        loss.backward()
+        optimizer.step()
+        progress_bar.progress((i + 1) / len(loader))
+
+def evaluate_qa_model(model, tokenizer, val_loader, val_dataset_raw):
+    model.eval()
+    all_f1, all_em = [], []
+    example_idx = 0
+    with torch.no_grad():
+        for batch in val_loader:
+            input_ids = batch['input_ids'].to(DEVICE)
+            attention_mask = batch['attention_mask'].to(DEVICE)
+            outputs = model(input_ids, attention_mask=attention_mask)
+            start_logits = outputs.start_logits
+            end_logits = outputs.end_logits
+
+            for i in range(input_ids.shape[0]):
+                start_pred = torch.argmax(start_logits[i])
+                end_pred = torch.argmax(end_logits[i])
+
+                if end_pred >= start_pred:
+                    pred_ids = input_ids[i][start_pred:end_pred+1]
+                    predicted_text = tokenizer.decode(pred_ids, skip_special_tokens=True)
+                else:
+                    predicted_text = ""
+
+                raw_example = val_dataset_raw[example_idx]
+                ground_truths = [ans['text'] for ans in raw_example['answers']]
+
+                em = metric_max_over_ground_truths(exact_match_score, predicted_text, ground_truths)
+                f1 = metric_max_over_ground_truths(f1_score, predicted_text, ground_truths)
+
+                all_em.append(em)
+                all_f1.append(f1)
+                example_idx += 1
+
+    avg_em = sum(all_em) / len(all_em)
+    avg_f1 = sum(all_f1) / len(all_f1)
+    return avg_em, avg_f1
