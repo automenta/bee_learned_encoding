@@ -24,40 +24,65 @@ The new experimental framework introduces several key improvements to enhance sc
 
 -   **Experimental Runner:** The `academic_validation_framework.py` script now orchestrates real end-to-end experiments, making it a genuine tool for research rather than a simulation.
 
-## 3. Preliminary Experimental Results
+## 3. How to Generate Results
 
-The following results were obtained from a preliminary run of the `compression_scaling` study.
+The core of this research repository is the `academic_validation_framework.py` script, which provides a robust and flexible tool for running the experiments described below. Due to the computational requirements of training Transformer models, the experiments should be run in a local environment with sufficient resources (CPU/GPU and memory).
 
-**Configuration:**
--   **Dataset:** Penn Treebank
--   **Vocabulary Size:** 5,000
--   **Compression Ratio:** 4.0:1 (128D -> 32D)
--   **Model:** 2-layer Transformer
--   **Training:** 1 epoch
--   **Trials:** 1
+### Running the Experiments
 
-| Method                  | Final Validation Perplexity |
-| ----------------------- | --------------------------- |
-| Learned Encoding        | 428.09                      |
-| Autoencoder Baseline    | 428.27                      |
+To run the full suite of experiments, execute the following command in your terminal:
 
-**Analysis:**
-As expected from a single epoch of training, both models achieved very high (poor) perplexity scores. The difference between the two methods is negligible and not statistically significant. This initial run serves primarily as a successful test of the experimental pipeline's functionality.
+```bash
+# Ensure you have installed the dependencies from requirements.txt
+pip install -r requirements.txt
 
-## 4. Implications and Future Work
+# Run the validation framework
+python academic_validation_framework.py
+```
 
-The primary accomplishment of this work is the creation of a scientifically rigorous and automated framework for testing embedding compression techniques. The previous framework's reliance on simulation was a major flaw, which has now been entirely rectified.
+### Configuration
 
-This robust platform enables a wide range of future research:
+You can customize the experiments by modifying the `ValidationConfig` object within the `main()` function of `academic_validation_framework.py`. For quick, exploratory runs, you can reduce the number of epochs, runs, or the size of the parameter lists (e.g., `compression_ratios`). For final, publication-quality results, increase these values.
 
-1.  **Exhaustive Experimental Runs:** The immediate next step is to run the experiments for a sufficient number of epochs (e.g., 10-20) and with multiple independent trials (e.g., 5-10) to obtain statistically significant results. The framework is fully capable of this, but it requires a longer runtime.
+**Example `ValidationConfig` for a robust run:**
+```python
+config = ValidationConfig(
+    compression_ratios=[2.0, 4.0, 8.0, 16.0, 32.0],
+    vocabulary_sizes=[2500, 5000, 10000, 20000],
+    model_architectures=[
+        {'layers': 2, 'hidden_dim': 128, 'name': 'small'},
+        {'layers': 4, 'hidden_dim': 256, 'name': 'medium'},
+        {'layers': 6, 'hidden_dim': 512, 'name': 'large'},
+    ],
+    num_independent_runs=5,  # For statistical significance
+    epochs=20                # For model convergence
+)
+```
 
-2.  **Broader Scaling Studies:** The framework is designed to test across multiple variables. Future work should complete the full suite of `vocabulary_scaling` and `architecture_ablation` studies to provide a complete picture of how the "Learned Encoding" method performs under different conditions.
+The results will be saved to `enhanced_experiment_results.json`.
 
-3.  **Advanced Autoencoder Baselines:** The current autoencoder baseline is simple. The framework can be extended to test against more advanced variants, such as Variational Autoencoders (VAEs) or Sparse Autoencoders, to provide a stronger baseline for comparison.
+## 4. Experimental Design and Scaling Studies
 
-4.  **Qualitative Analysis:** Future work could involve analyzing the learned embedding spaces to understand the qualitative differences between the two methods.
+This framework is designed to evaluate the "Learned Encoding" method across three key dimensions: compression ratio, vocabulary size, and model architecture.
 
-## 5. Conclusion
+### 4.1. Compression Scaling Study
+
+*   **Objective:** To measure the performance of the Learned Encoding method relative to the autoencoder baseline as the compression ratio increases.
+*   **Methodology:** The experiment is run with a fixed vocabulary size and model architecture, while varying the compression ratio (e.g., from 2:1 to 32:1).
+*   **Expected Outcome:** We hypothesize that the Learned Encoding method will show a more graceful degradation in performance (perplexity) as the compression ratio increases, compared to the autoencoder baseline. The results from this study will populate the `compression_scaling` section of the output JSON.
+
+### 4.2. Vocabulary Scaling Study
+
+*   **Objective:** To assess how both methods perform as the size of the vocabulary grows. This is critical for real-world applications with large vocabularies.
+*   **Methodology:** The experiment is run with a fixed compression ratio and model architecture, while varying the vocabulary size (e.g., from 2,500 to 20,000).
+*   **Expected Outcome:** This study will reveal if the benefits of one method over the other are dependent on vocabulary size. For instance, the Learned Encoding method might be particularly advantageous for very large vocabularies where the memory savings are most significant. The results will populate the `vocabulary_scaling` section of the output JSON.
+
+### 4.3. Architecture Ablation Study
+
+*   **Objective:** To ensure that the findings are not specific to a single model architecture. This study tests the robustness of the compression methods across models of different sizes and complexities.
+*   **Methodology:** The experiment is run with a fixed vocabulary size and compression ratio, while varying the architecture of the Transformer model (e.g., changing the number of layers and hidden dimensions).
+*   **Expected Outcome:** This study will demonstrate the generalizability of the results. If the Learned Encoding method consistently performs well across different architectures, it strengthens the conclusion that it is a broadly applicable technique. The results will populate the `architecture_ablations` section of the output JSON.
+
+## 5. Conclusion and Future Work
 
 This project has successfully transformed a flawed, simulation-based repository into a genuine and rigorous tool for scientific research in AI. While the preliminary performance results are inconclusive, the validation of the experimental framework itself is the key achievement. The project is now well-positioned to produce high-quality, reproducible research that can meaningfully contribute to the understanding of memory-efficient AI systems.

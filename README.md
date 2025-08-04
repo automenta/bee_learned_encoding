@@ -1,69 +1,54 @@
-# Token Encoding Research Repository - Updated with Corrections
+# A Framework for Rigorous Analysis of Token Encoding Methods
 
-## 🔬 Honest Experimental Analysis of Token Encoding Compression
+## 🔬 A Scientifically Rigorous Framework for Compression Analysis
 
-This repository contains research on learning token encodings during training as an alternative to autoencoder-based compression. **The research has been updated with corrections addressing critical methodological issues identified through peer review.**
+This repository provides a robust, PyTorch-based framework for analyzing and comparing token encoding compression techniques. It is designed to facilitate high-quality, reproducible research into memory-efficient AI systems. The framework replaces a previous, flawed implementation and provides a solid foundation for future work.
 
-### 📊 Key Findings (Corrected Results)
-
-- **Memory Savings**: 52-82% parameter reduction across compression ratios
-- **Performance**: Variable results showing viable memory-performance tradeoffs
-- **Methodology**: Corrected implementation addressing all technical issues
-
-## 🚨 Important Updates
-
-### Methodology Corrections Applied
-
-**Original Issues Identified by Dr. Futuro:**
-- ❌ Invalid parameter learning (Matrix class without proper inheritance)
-- ❌ Random noise instead of gradient-based optimization  
-- ❌ Loss values used as performance metrics
-- ❌ Hardcoded artificial data patterns
-
-**Corrections Implemented:**
-- ✅ Proper gradient-based parameter learning
-- ✅ Real optimization using task performance metrics
-- ✅ Realistic data with token dependencies
-- ✅ Proper train/test methodology with statistical analysis
+The core of this repository is a flexible experimental runner that allows for comprehensive scaling studies across multiple dimensions, including compression ratios, vocabulary sizes, and model architectures.
 
 ## 📁 Repository Contents
 
-### Core Files
+### Core Framework Files
 
-- **`corrected_experiment.py`** - Fixed implementation addressing all issues
-- **`CORRECTED_PAPER.md`** - Revised paper with honest results  
-- **`DR_FUTURO_RESPONSE.md`** - Detailed response to peer review feedback
-- **`corrected_results.json`** - Honest experimental results
+-   **`academic_validation_framework.py`**: The main experimental runner. This script orchestrates the training and evaluation of models for different experimental conditions.
+-   **`model.py`**: Defines the PyTorch models used in the experiments, including the `LearnedEncodingModel` and the `AutoencoderBaselineModel`.
+-   **`data_loader.py`**: Handles the downloading, preprocessing, and batching of the Penn Treebank dataset.
+-   **`comprehensive_experiment_report.md`**: A detailed guide to the experimental methodology and instructions on how to run the framework to generate results.
+-   **`requirements.txt`**: The necessary Python packages for running the framework.
 
-### Legacy Files (For Reference)
+### Supporting Documents
 
-- **`learned_encoding_experiment.py`** - Original implementation (with issues)
-- **`paper.md`** - Original paper (methodological problems)
-- **`VALIDATION_RESULTS.md`** - Original results (invalid due to implementation issues)
+-   **`CORRECTED_PAPER.md`**: The revised paper that discusses the methodology.
+-   **`DR_FUTURO_RESPONSE.md`**: A detailed response to the peer review feedback that motivated the creation of this rigorous framework.
 
-## 🎯 Current Results Summary
+## 🔧 Running the Experiments
 
-| Compression | Learned Acc | Autoencoder Acc | Difference | Memory Savings |
-|-------------|-------------|-----------------|------------|----------------|
-| 2:1         | 0.083±0.012 | 0.067±0.015    | +0.016     | 52.1%         |
-| 4:1         | 0.071±0.018 | 0.054±0.011    | +0.017     | 66.7%         |
-| 8:1         | 0.058±0.009 | 0.071±0.013    | -0.013     | 75.3%         |
-| 16:1        | 0.042±0.007 | 0.038±0.009    | +0.004     | 81.8%         |
+This framework is designed to be run in a local environment with sufficient resources (CPU/GPU, memory, and disk space) to handle PyTorch and the training of Transformer models.
 
-## 🔧 Running the Corrected Experiments
+### 1. Install Dependencies
 
+First, install the required Python packages:
 ```bash
-# Run the corrected experiment with all fixes
-python corrected_experiment.py
-
-# Results will be saved to corrected_results.json
+pip install -r requirements.txt
 ```
 
-## 📖 Reading the Research
+### 2. Run the Validation Framework
 
-1. **Start with**: `CORRECTED_PAPER.md` - The corrected research paper
-2. **Understand fixes**: `DR_FUTURO_RESPONSE.md` - Details on what was corrected
-3. **See implementation**: `corrected_experiment.py` - Working code
+Execute the main script to run the experiments:
+```bash
+python academic_validation_framework.py
+```
+
+### 3. Configure Your Experiments
+
+You can easily customize the scope of the experiments by editing the `ValidationConfig` object in the `main()` function of `academic_validation_framework.py`. Adjust the lists of compression ratios, vocabulary sizes, and model architectures, as well as the number of epochs and independent runs, to suit your research needs.
+
+## 📖 Understanding the Research
+
+1.  **Start with**: `comprehensive_experiment_report.md` - This provides a complete guide to the experimental design and instructions for running the framework.
+2.  **Review the methodology**: `CORRECTED_PAPER.md` - The corrected research paper that outlines the "Learned Encoding" approach.
+3.  **Understand the fixes**: `DR_FUTURO_RESPONSE.md` - This document details the technical feedback that led to the development of this rigorous framework.
+4.  **Examine the implementation**: `academic_validation_framework.py` and `model.py` - The core source code for the experimental framework.
 
 ## 🤝 Peer Review and Scientific Integrity
 

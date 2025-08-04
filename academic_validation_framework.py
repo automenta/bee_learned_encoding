@@ -28,24 +28,41 @@ DEVICE = "cpu"
 
 @dataclass
 class ValidationConfig:
-    compression_ratios: List[float]
-    vocabulary_sizes: List[int]
-    model_architectures: List[Dict]
-    num_independent_runs: int = 3
+    # Configuration for scaling studies. Optional lists allow for focused tests.
+    compression_ratios: List[float] = None
+    vocabulary_sizes: List[int] = None
+    model_architectures: List[Dict] = None
+
+    # Controls for experiment depth.
+    # Set low for quick runs in limited environments. Increase for robust local runs.
+    num_independent_runs: int = 1
     epochs: int = 1
+
+    # Fixed parameters for the language model task
     bptt: int = 35
     batch_size: int = 20
+
+    def __post_init__(self):
+        # Provide default values if none are given during initialization.
+        if self.compression_ratios is None:
+            self.compression_ratios = [2.0, 4.0, 8.0]
+        if self.vocabulary_sizes is None:
+            self.vocabulary_sizes = [1000, 2500, 5000]
+        if self.model_architectures is None:
+            self.model_architectures = [
+                {'layers': 2, 'hidden_dim': 128, 'name': 'small'},
+                {'layers': 4, 'hidden_dim': 256, 'name': 'medium'},
+            ]
 
 def train(model: nn.Module, train_data: torch.Tensor, bptt: int, criterion, optimizer, epoch: int):
     model.train()
     total_loss = 0.
     start_time = time.time()
 
+    num_batches = train_data.size(0) // bptt
     for batch, i in enumerate(range(0, train_data.size(0) - 1, bptt)):
         data, targets = get_batch(train_data, i, bptt)
         optimizer.zero_grad()
-        # The model expects [batch_size, seq_len], but get_batch returns [seq_len, batch_size]
-        # So we transpose it.
         output = model(data.t())
         loss = criterion(output.view(-1, output.size(-1)), targets)
         loss.backward()
@@ -56,7 +73,7 @@ def train(model: nn.Module, train_data: torch.Tensor, bptt: int, criterion, opti
         if batch % 50 == 0 and batch > 0:
             cur_loss = total_loss / 50
             elapsed = time.time() - start_time
-            print(f'| epoch {epoch:3d} | {batch:5d}/{train_data.size(0) // bptt:5d} batches | '
+            print(f'| epoch {epoch:3d} | {batch:5d}/{num_batches:5d} batches | '
                   f'loss {cur_loss:5.2f} | ppl {math.exp(cur_loss):8.2f}')
             total_loss = 0
             start_time = time.time()
@@ -135,7 +152,68 @@ class AcademicValidationFramework:
             for run in range(self.config.num_independent_runs):
                 print(f"  Run {run + 1}/{self.config.num_independent_runs}...")
                 seed = 42 + run
-                arch = self.config.model_architectures[0]
+                arch = self.config.model_architectures[0] # Use the first arch for this study
+
+                res_learned = self._run_real_experiment({
+                    'approach': 'learned', 'seed': seed, 'vocab_size': vocab_size,
+                    'embedding_dim': compressed_dim, 'architecture': arch
+                })
+                learned_results.append(res_learned['perplexity'])
+
+                res_ae = self._run_real_experiment({
+                    'approach': 'autoencoder', 'seed': seed, 'vocab_size': vocab_size,
+                    'embedding_dim': compressed_dim, 'original_dim': original_dim, 'architecture': arch
+                })
+                traditional_results.append(res_ae['perplexity'])
+
+            stats = self._compute_statistical_metrics(learned_results, traditional_results)
+            self.results['compression_scaling'][f"{ratio:.1f}:1"] = stats
+            print(f"  📊 Learned PPL: {stats['learned_mean']:.2f} ± {stats['learned_ci']:.2f}")
+            print(f"  📊 Autoencoder PPL: {stats['traditional_mean']:.2f} ± {stats['traditional_ci']:.2f}")
+
+    def run_vocabulary_scaling_study(self, compression_ratio=4.0, original_dim=128):
+        print("\n📚 Vocabulary Scaling Study")
+
+        for vocab_size in self.config.vocabulary_sizes:
+            print(f"\n🔬 Testing vocab size: {vocab_size}")
+            compressed_dim = int(original_dim / compression_ratio)
+
+            learned_results, traditional_results = [], []
+
+            for run in range(self.config.num_independent_runs):
+                print(f"  Run {run + 1}/{self.config.num_independent_runs}...")
+                seed = 42 + run
+                arch = self.config.model_architectures[0] # Use the 'small' arch for this study
+
+                res_learned = self._run_real_experiment({
+                    'approach': 'learned', 'seed': seed, 'vocab_size': vocab_size,
+                    'embedding_dim': compressed_dim, 'architecture': arch
+                })
+                learned_results.append(res_learned['perplexity'])
+
+                res_ae = self._run_real_experiment({
+                    'approach': 'autoencoder', 'seed': seed, 'vocab_size': vocab_size,
+                    'embedding_dim': compressed_dim, 'original_dim': original_dim, 'architecture': arch
+                })
+                traditional_results.append(res_ae['perplexity'])
+
+            stats = self._compute_statistical_metrics(learned_results, traditional_results)
+            self.results['vocabulary_scaling'][vocab_size] = stats
+            print(f"  📊 Learned PPL: {stats['learned_mean']:.2f} ± {stats['learned_ci']:.2f}")
+            print(f"  📊 Autoencoder PPL: {stats['traditional_mean']:.2f} ± {stats['traditional_ci']:.2f}")
+
+    def run_architecture_ablation_study(self, vocab_size=2500, compression_ratio=4.0, original_dim=128):
+        print("\n🏗️ Architecture Ablation Study")
+
+        for arch in self.config.model_architectures:
+            print(f"\n🔬 Testing architecture: {arch['name']} ({arch['layers']} layers, {arch['hidden_dim']} hidden dim)")
+            compressed_dim = int(original_dim / compression_ratio)
+
+            learned_results, traditional_results = [], []
+
+            for run in range(self.config.num_independent_runs):
+                print(f"  Run {run + 1}/{self.config.num_independent_runs}...")
+                seed = 42 + run
 
                 res_learned = self._run_real_experiment({
                     'approach': 'learned', 'seed': seed, 'vocab_size': vocab_size,
@@ -150,7 +228,7 @@ class AcademicValidationFramework:
                 traditional_results.append(res_ae['perplexity'])
 
             stats = self._compute_statistical_metrics(learned_results, traditional_results)
-            self.results['compression_scaling'][ratio] = stats
+            self.results['architecture_ablations'][arch['name']] = stats
             print(f"  📊 Learned PPL: {stats['learned_mean']:.2f} ± {stats['learned_ci']:.2f}")
             print(f"  📊 Autoencoder PPL: {stats['traditional_mean']:.2f} ± {stats['traditional_ci']:.2f}")
 
@@ -161,8 +239,10 @@ class AcademicValidationFramework:
         traditional_std = statistics.stdev(traditional_results) if len(traditional_results) > 1 else 0.0
         
         n = len(learned_results)
+        # Use t-distribution critical value for confidence interval calculation
         if n > 1:
-            t_critical = 3.182 if n == 3 else (4.303 if n==2 else 1.96) # t-dist critical value
+            # Critical values for 95% CI. Adjust if more runs are used.
+            t_critical = {2: 4.303, 3: 3.182, 4: 2.776, 5: 2.571}.get(n, 1.96)
             learned_ci = t_critical * learned_std / math.sqrt(n)
             traditional_ci = t_critical * traditional_std / math.sqrt(n)
         else:
@@ -175,22 +255,37 @@ class AcademicValidationFramework:
             'sample_size': n
         }
 
-    def save_comprehensive_results(self, filename: str = "real_experiment_results.json"):
+    def save_comprehensive_results(self, filename: str = "enhanced_experiment_results.json"):
         with open(filename, 'w') as f:
             json.dump(self.results, f, indent=2)
         print(f"\n💾 Comprehensive validation results saved to {filename}")
 
 def main():
+    print("🚀 Starting Enhanced Academic Validation")
+    # Users can run more extensive tests locally by increasing runs and epochs.
+    # For this environment, we use minimal settings for quick, incremental results.
     config = ValidationConfig(
-        compression_ratios=[4.0, 8.0],
-        vocabulary_sizes=[5000],
-        model_architectures=[{'layers': 2, 'hidden_dim': 128, 'name': 'small'}],
-        num_independent_runs=3,
-        epochs=3
+        compression_ratios=[2.0, 4.0, 8.0],
+        vocabulary_sizes=[2500, 5000],
+        model_architectures=[
+            {'layers': 2, 'hidden_dim': 128, 'name': 'small'},
+            # Keep hidden dim same to isolate layer impact vs width
+            {'layers': 4, 'hidden_dim': 128, 'name': 'medium_depth'},
+        ],
+        num_independent_runs=1,  # FAST: Just one run for quick validation
+        epochs=1                 # FAST: Just one epoch for speed
     )
+
     validator = AcademicValidationFramework(config)
+
+    # Run all the defined studies
     validator.run_compression_scaling_study()
+    validator.run_vocabulary_scaling_study()
+    validator.run_architecture_ablation_study()
+
+    # Save the consolidated results
     validator.save_comprehensive_results()
+
     print(f"\n🏁 Academic Validation Complete!")
 
 if __name__ == "__main__":
