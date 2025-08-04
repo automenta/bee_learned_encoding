@@ -1,6 +1,5 @@
 --extra-index-url https://download.pytorch.org/whl/cpu
-torch
-torchtext
+torch==2.7.1+cpu
 numpy<2.0
 portalocker
 scipy
@@ -9,3 +8,5 @@ matplotlib
 streamlit
 transformers
 datasets
+pytest
+pytest-mock

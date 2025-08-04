@@ -4,9 +4,9 @@ import torch.nn as nn
 import torch.optim as optim
 import pandas as pd
 from sklearn.decomposition import PCA
-import math
 import numpy as np
 
+from .base_task import Task
 from data_loaders import get_classification_data
 from models import (
     LearnedEncodingClassificationModel,
@@ -22,19 +22,6 @@ from experiment_runner import (
     RANDOM_SEEDS,
     FULL_EMBEDDING_DIM
 )
-
-class Task:
-    """Abstract base class for a research task."""
-    def __init__(self, name):
-        self.name = name
-
-    def display_options(self):
-        """Display task-specific options in the Streamlit sidebar."""
-        raise NotImplementedError
-
-    def run_experiment(self, config):
-        """Run the experiment for this task."""
-        raise NotImplementedError
 
 class ClassificationTask(Task):
     """Task for text classification experiments."""
